@@ -1,78 +1,92 @@
-<!DOCTYPE html>
-<html lang="ko">
-<head>
-    <meta charset="utf-8" />
-    <title>My</title>
-    <H3>나의 웹(0317137263, 안지원)</H3>
-    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
-    <script>
-        const brokerUrl = 'wss://damoa.io:9002';
+#include <WiFi.h>
+#include <PubSubClient.h>
+#include <Adafruit_Sensor.h>
+#include <DHT.h>
+#include <DHT_U.h>
+
+// 설정
+const char* ssid = "ziwon";
+const char* password = "65706570";
+const char* mqtt_server = "damoa.io";
+
+#define DHTPIN 4     // Digital pin connected to the DHT sensor 
+#define DHTTYPE    DHT11     // DHT 11
+
+WiFiClient espClient;
+PubSubClient client(espClient);
+DHT_Unified dht(DHTPIN, DHTTYPE);
+uint32_t delayMS;
+
+void setup() {
+  Serial.begin(115200);
+  dht.begin();
+  Serial.println(F("DHTxx Unified Sensor Example"));
+  
+  // WiFi 연결
+  WiFi.begin(ssid, password);
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(1000);
+    Serial.print(".");
+  }
+  Serial.println("WiFi 연결됨");
+  
+  // MQTT 설정
+  client.setServer(mqtt_server, 1883);
+}
+
+void loop() {
+  // MQTT 연결 확인
+  if (!client.connected()) {
+    if (client.connect("ArduinoPublisher")) {
+      Serial.println("MQTT 연결됨");
+    }
+  }
+  client.loop();
+  
+  // 3초마다 값 발행
+  static unsigned long lastTime = 0;
+  if (millis() - lastTime > 3000) {
+    publishValue();
+    lastTime = millis();
+  }
+}
+
+int cnt=1;
+void publishValue() {
+  if (client.connected()) {
+    sensors_event_t event;
+    float t=0;
+    float h=0;
+    dht.temperature().getEvent(&event);
+    if (isnan(event.temperature)) {
+      Serial.println(F("Error reading temperature!"));
+    }
+    else {
+      Serial.print(F("Temperature: "));
+      Serial.print(event.temperature);
+      Serial.println(F("°C"));
+      t=event.temperature;
+    }
+    dht.humidity().getEvent(&event);
+    if (isnan(event.relative_humidity)) {
+      Serial.println(F("Error reading humidity!"));
+    }
+    else {
+      Serial.print(F("Humidity: "));
+      Serial.print(event.relative_humidity);
+      Serial.println(F("%"));
+      h=event.relative_humidity;
+    }
+
+
+    // 발행할 값 (예: 센서 데이터 또는 고정값)
+    String value = String(cnt) + String("  ") + String("온도: ")+ String(t) + String(", 습도: ") + String(h);   // 임의형태의 스트링 메시지
+    //String value = String("{\"cnt\":\"") + String(cnt) + String("\", \"온도\": \"")+ String(t) + String("\", \"습도\": \"") + String(h) + "\"}";  // JSON형식
+    Serial.println(value);
+    cnt++;
     
-        // 고유한 클라이언트 ID 생성 (다른 사용자와 충돌 방지)
-        const clientId = 'iot-client-' + Math.random().toString(16).substr(2, 8);
-        
-        // 별도 인증이 필요 없으므로 options 객체는 간단하게 clientId만 포함
-        const options = {
-          clientId: clientId,
-        };
-    
-        console.log(`MQTT 브로커(${brokerUrl})에 접속을 시도합니다...`);
-        const client = mqtt.connect(brokerUrl, options);
-    
-        // 1. 브로커 접속 성공 시 실행되는 이벤트
-        client.on('connect', () => {
-            console.log(`✅ 접속 성공! (클라이언트 ID: ${clientId})`);
-    
-            // 2. 접속 성공 후 토픽 구독
-            const topic = `ewha/0317137263`; // 다른 사용자와 겹치지 않도록 고유한 토픽 사용, 본인학번으로 수정
-            client.subscribe(topic, (err) => {
-                if (!err) {
-                    console.log(`📄 토픽 구독 성공: ${topic}`);
-    
-                    // 3. 구독 성공 후 해당 토픽으로 메시지 발행
-                    //const message = 'Hello, MQTT from browser!';
-                    //console.log(`🚀 메시지 발행: "${message}"`);
-                    //client.publish(topic, message);
-                    client.publish('ewha/checkin', "본인학번 이름");
-                } else {
-                    console.error('토픽 구독 오류:', err);
-                }
-            });
-        });
-    
-        // 4. 구독한 토픽으로 메시지가 들어왔을 때 실행되는 이벤트
-        client.on('message', (topic, message) => {
-            console.log(`${topic} ${message.toString()}`);
-            // 1. id가 'main'인 div 요소를 찾습니다.
-            const mainDiv = document.getElementById('main');
-    
-            // 2. 새로 추가할 HTML 코드를 문자열로 만듭니다. (백틱 `` 사용)
-            const messageHTML = `
-                <div class="message-item">
-                    <span>${message.toString()}</span>
-                </div>
-            `;
-    
-            // 3. 새로운 HTML을 적용 합니다.
-            mainDiv.innerHTML = messageHTML;
-            
-            // 스크롤을 항상 아래로 이동시켜 최신 메시지를 보여줍니다.
-            mainDiv.scrollTop = mainDiv.scrollHeight;
-    
-            // 모든 작업 완료 후 접속 종료
-            //client.end();
-            //console.log('🔚 작업 완료 후 접속을 종료합니다.');
-        });
-        
-        // 접속 중 에러 발생 시
-        client.on('error', (err) => {
-            console.error('연결 오류:', err);
-            client.end();
-        });
-    </script>
-</head>
-    
-<body>
-<div id="main"></div>
-</body>
-</html>
+    // MQTT 발행
+    client.publish("ewha/2270100", value.c_str());
+    Serial.println("발행됨: " + value);
+  }
+}
