@@ -6,7 +6,7 @@
     <H3>나의 웹(2270100, 안지원)</H3>
     <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
     <script>
-        const brokerUrl = 'wss://damoa.io:9002';
+        const brokerUrl = 'wss://damoa.io:8083/mqtt';
     
         // 고유한 클라이언트 ID 생성 (다른 사용자와 충돌 방지)
         const clientId = 'iot-client-' + Math.random().toString(16).substr(2, 8);
